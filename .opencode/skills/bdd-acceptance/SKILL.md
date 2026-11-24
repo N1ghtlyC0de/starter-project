@@ -1,6 +1,6 @@
 ---
 name: bdd-acceptance
-description: Activar al redactar escenarios en `spec.md` o pruebas de aceptación en `tests/` para aplicar BDD estilo Dan North y su trazabilidad 1:1 con pytest.
+description: Activar al redactar escenarios en `spec.md` o pruebas de aceptación en `tests/` para aplicar BDD estilo Dan North (Given/When/Then) con trazabilidad 1:1 a pytest.
 ---
 
 # Aceptación BDD (Dan North)
@@ -8,7 +8,8 @@ description: Activar al redactar escenarios en `spec.md` o pruebas de aceptació
 ## 1. Redactar escenarios en `spec.md`
 
 Usa `Given / When / Then` con una sola regla de negocio por escenario (formato de
-palabras clave de todos los `spec.md` del proyecto; el contenido sigue en español de negocio):
+palabras clave de todos los `spec.md` del proyecto; contenido en español de negocio):
+
 - **Given** el contexto inicial del negocio; **When** la acción del usuario;
   **Then** el resultado observable.
 - Vocabulario ubicuo del negocio: incidente, severidad, equipo recomendado,
@@ -17,9 +18,6 @@ palabras clave de todos los `spec.md` del proyecto; el contenido sigue en españ
   `SLAEvaluation`), ni tablas SQL (`incidents`, `sla_policies`), ni rutas de
   archivo ni firmas de funciones.
 - Un escenario por comportamiento; sin listas de tareas ni pasos técnicos.
-- Ejemplo: *Given que el triaje evalúa el impacto real, When se envía un
-  reporte con la palabra «hoy», Then la severidad es `P2` y el equipo es
-  `Security-IAM`.*
 
 ## 2. Mapear 1:1 a pruebas en `tests/`
 
