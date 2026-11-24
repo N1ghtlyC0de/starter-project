@@ -20,9 +20,9 @@ import re
 from typing import Dict, List, Optional, Tuple
 import unicodedata
 
-from src.models import ComponentName, SeverityLevel, TeamName, TriageResult
+from src.domain.models import ComponentName, SeverityLevel, TeamName, TriageResult
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 SAMPLE_DATA_PATH = PROJECT_ROOT / "data" / "sample_incidents.json"
 
 

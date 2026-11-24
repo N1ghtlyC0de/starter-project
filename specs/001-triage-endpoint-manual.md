@@ -20,8 +20,10 @@ que el resultado sea idéntico en ambos canales.
 
 ### Escenario 1 — Caída crítica de pagos por HTTP 502
 - **Dado** que el servicio de triaje está disponible para consumo HTTP,
-- **cuando** se envía un reporte de caída de la pasarela de pagos con error HTTP 502 que afecta a todas las transacciones,
-- **entonces** la respuesta es `200 OK` con severidad `P0`, componente `payments-gateway`, equipo recomendado `Backend-Core` y clave de duplicados `payments-gateway:http-502-outage`.
+- **cuando** se envía el reporte completo: *«URGENTE: El gateway de pagos devuelve HTTP 502 Bad Gateway en todas las transacciones con tarjeta de crédito desde hace 12 minutos. Ningún comercio puede cobrar.»*,
+- **entonces** la respuesta es `200 OK` con severidad `P0`, componente `payments-gateway`, equipo recomendado `Backend-Core` y clave de duplicados `payments-gateway:http-502`.
+
+> Nota: un reporte que menciona `502` y pagos pero sin señal de indisponibilidad global no es `P0`; cae al valor por defecto `P3` (`reporting-api`, `Platform-SRE`).
 
 ### Escenario 2 — Cuenta individual bloqueada sin falso positivo de urgencia
 - **Dado** que el servicio de triaje evalúa el impacto real por encima de palabras de prisa,
@@ -35,7 +37,7 @@ que el resultado sea idéntico en ambos canales.
 
 ### Escenario 4 — Paridad de resultados entre CLI y HTTP
 - **Dado** que la terminal puede consumir el mismo caso de uso compartido que la web,
-- **cuando** se ejecuta `triage --incident-id INC-1001 --raw-text ...` con un reporte de caída de pagos por HTTP 502,
+- **cuando** se ejecuta `triage --incident-id INC-1001 --raw-text "URGENTE: El gateway de pagos devuelve HTTP 502 Bad Gateway en todas las transacciones con tarjeta de crédito desde hace 12 minutos. Ningún comercio puede cobrar."`,
 - **entonces** la salida es JSON válido con severidad `P0` y equipo recomendado `Backend-Core`, y el código de salida es `0`;
 - **y cuando** se ejecuta el comando con el identificador o el texto vacíos,
 - **entonces** se informa del error y el código de salida es `1`.

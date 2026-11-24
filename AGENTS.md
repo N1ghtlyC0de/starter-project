@@ -1,65 +1,79 @@
 # AGENTS.md — IncidentOps starter project (Semana 1)
 
-Python backend managed with `uv`. Run everything from the repo root (`.../starter-project`).
+Python backend gestionado con `uv`. Ejecuta todo desde la raíz del repositorio
+(`.../starter-project`). La **Constitución** (`docs/constitution.md`) prevalece sobre
+este archivo ante cualquier conflicto.
 
 ## Setup
 
-- Requirements: Python 3.10+ and [`uv`](https://docs.astral.sh/uv/).
-- `uv sync` — create `.venv` and install the only declared dependency, `tiktoken` (see `pyproject.toml`, `uv.lock`).
-- `.venv/`, `__pycache__/`, `*.db`, `.env` are gitignored.
+- Requisitos: Python >=3.10 y [`uv`](https://docs.astral.sh/uv/).
+- `uv sync` crea `.venv` e instala las dependencias declaradas en `pyproject.toml` /
+  `uv.lock` (FastAPI, Pydantic v2, Typer, uvicorn, tiktoken; desarrollo: pytest, httpx).
+- `.venv/`, `__pycache__/`, `*.db`, `.env` están en `.gitignore`.
 
-## Commands (run from repo root)
+## Comandos (desde la raíz)
 
-| Command | Purpose |
+| Comando | Propósito |
 |---|---|
-| `uv run python -m src.sla_calculator` | Deterministic SLA asserts: P0/P1 24/7, P2/P3 business-hours, escalation persistence, `resolved_at` consistency. Nonzero exit on failure. |
-| `uv run python -m src.triage_rules` | Prints the triage table for the 10 incidents in `data/sample_incidents.json`. |
-| `uv run python -m src.incident_repository` | 10,000-record SQLite benchmark (intentional N+1 anti-pattern to diagnose). |
-| `uv run python -m src.context_audit --symbol <name>` | Token audit: brute force vs `grep` vs LSP-style AST (default symbol `evaluate_sla_status`). |
-| `uv run python -m src.context_audit --compare-formats` | Token comparison of JSON/YAML/CSV for the 10 incidents. |
+| `uv run pytest -v` | Verificación principal: pruebas de aceptación BDD (4 escenarios de la spec 001). |
+| `uv run python -m src.adapters.inbound.cli triage --incident-id ... --raw-text ...` | Triaje desde terminal (salida JSON; código `0` / `1`). |
+| `uv run python -m src.domain.sla_calculator` | Aserts deterministas de SLA (P0/P1 24/7, P2/P3 horario hábil, escalamiento). |
+| `uv run python -m src.domain.triage_rules` | Tabla de triaje de los 10 incidentes de `data/sample_incidents.json`. |
+| `uv run python -m src.incident_repository --records 10000` | Benchmark SQLite (anti-patrón N+1 intencional). |
+| `uv run python -m src.context_audit --symbol <nombre>` | Auditoría de tokens (fuerza bruta vs grep vs LSP/AST). |
+| `uv run python -m src.context_audit --compare-formats` | Comparación de tokens JSON/YAML/CSV. |
 
-No test suite, linter, formatter, typechecker, or CI is configured (`pyproject.toml` has no `[tool.*]` sections). Verification is via the `if __name__ == "__main__":` assert blocks — run the module directly.
+Configuración de pytest en `pyproject.toml`: `pythonpath = ["."]`, `testpaths = ["tests"]`.
 
-## Entry points / imports
+## entrypoints / imports
 
-- Modules are run as `src.<module>` (e.g. `src.sla_calculator`), which only works when the CWD is the repo root; imports use `from src.models import ...`.
-- `pyproject.toml` sets `[tool.uv] package = false` — nothing is installed as a package; do not `pip install` the project itself.
-- Each module's `__main__` block is its executable verification step.
+- Los módulos se ejecutan como `src.<module>`; los imports usan `from src.domain.models import ...`.
+- `pyproject.toml` fija `[tool.uv] package = false`: el proyecto no se instala como paquete.
 
-## Key conventions (verified in code)
+## Convenciones vigentes (verificadas)
 
-- Stdlib only for new code; no new dependencies. `tiktoken` is used only by `src/context_audit.py`.
-- Use `Optional[...]`, not `X | None` (Python <3.10 compatibility; documented in `CONTEXT_LOG.md` invariants).
-- Keep public contracts intact: `SLA_POLICY_TABLE`, `get_sla_rule_for_severity(severity)`, and `evaluate_sla_status(incident, reference_time)` signatures must not change; do not rewrite `src/models.py` — add only new types/fields.
-- `src/sla_calculator.py` must be deterministic and pure: no `datetime.now()` or system clock.
-- `classify_incident_report(incident_id: str, raw_text: str) -> TriageResult` signature must not change.
-- `TriageResult` fields: `incident_id`, `severity`, `component`, `recommended_team`, `duplicate_group_key`, `rationale`, `consistency_ratio`.
+- Arquitectura Hexagonal (ADR-003): núcleo puro en `src/domain/`; caso de uso compartido en
+  `src/application/services.py` (`IncidentService.triage_incident`, `ValidationError`);
+  adaptadores primarios en `src/adapters/inbound/` (API REST y CLI); adaptadores
+  secundarios intercambiables en `src/adapters/outbound/`. Las dependencias apuntan hacia adentro.
+- La validación de entradas vacías/solo espacios vive **solo** en `IncidentService`: la API
+  la mapea a `422` y la CLI a código de salida `1`; no se duplica en los adaptadores.
+- Usa `Optional[...]`, no `X | None` (compatibilidad con versiones <3.10).
+- Contratos públicos intactos: no reescribir los tipos de dominio ni las firmas de
+  `evaluate_sla_status`, `get_sla_rule_for_severity` o `classify_incident_report`.
+- `src/domain/sla_calculator.py` debe ser determinista y puro: sin `datetime.now()`.
 
-## SLA policy (`src/sla_calculator.py`, ADR-002)
+## Política de SLA (`src/domain/sla_calculator.py`, ADR-002)
 
-- P0 (60 min) and P1 (240 min): continuous 24/7 calendar.
-- P2 (480 min) and P3 (1440 min): business hours only, Mon–Fri 08:00–18:00 (600 min/day); weekends and outside hours contribute 0.
-- `_calculate_business_minutes(start, end)`: O(D) day-by-day interval intersection; accumulates seconds across days and applies `int(total // 60)` once at the end.
-- `end_time = resolved_at or reference_time` freezes the clock.
-- `requires_escalation = status != "RESOLVED" and resolved_at is None and elapsed >= 75%` — persists after the SLA is breached.
+- P0 (60 min) y P1 (240 min): calendario continuo 24/7.
+- P2 (480 min) y P3 (1440 min): solo horario hábil, L–V 08:00–18:00 (600 min/día).
+- `_calculate_business_minutes(start, end)`: iteración diaria O(D), acumula segundos y
+  trunca una sola vez al final.
+- `end_time = resolved_at or reference_time` congela el reloj.
+- `requires_escalation = status != "RESOLVED" and resolved_at is None and elapsed >= 75%`.
 
-## Triage rules (`src/triage_rules.py`)
+## Triaje (`src/domain/triage_rules.py`)
 
-- Severity levels are P0–P3 only; components and teams are closed vocabularies (`src/models.py` Literals; domain rules in `CONTEXT_LOG.md`).
-- Classify by real impact/scope, never by urgency words ("hoy", "urgente" are lexical traps).
-- Duplicate key format: `<component>:<symptom_category>`, lowercase kebab-category (e.g. `auth-identity:account-lockout`, `payments-gateway:http-502`).
-- Default when no rule matches: `P3`, `reporting-api`, `Platform-SRE`, explicit rationale, no default symptom.
+- Severidades P0–P3; componentes y equipos son vocabularios cerrados (`src/domain/models.py`).
+- Clasificar por impacto real, nunca por palabras de prisa ("hoy", "urgente" son trampas léxicas).
+- Clave de duplicados: `<componente>:<categoría>` en minúsculas y kebab-case.
+- Sin coincidencia: `P3`, `reporting-api`, `Platform-SRE`, rationale explícito.
 
-## Directory ownership
+## Estructura de directorios
 
-- `src/` — package modules; entrypoints listed above.
-- `data/` — `sample_incidents.json` (10 incidents), read by `triage_rules` and `context_audit`.
-- `docs/adr/` — ADRs; `000-template.md` is the template (Mermaid diagram required in section 3).
-- `uv.lock` — do not edit by hand; regenerate with `uv lock` if dependencies change.
+- `src/domain/` — entidades y reglas de negocio puras.
+- `src/application/` — casos de uso compartidos.
+- `src/adapters/inbound/` — API REST (`api/`) y CLI (`cli.py`).
+- `src/adapters/outbound/` — persistencia intercambiable (futura).
+- `data/` — `sample_incidents.json` (10 incidentes).
+- `docs/adr/` — ADRs; `000-template.md` es la plantilla MADR.
+- `specs/` — especificaciones BDD por hito.
+- `tests/` — pruebas de aceptación con pytest.
+- `uv.lock` — no editar a mano; regenerar con `uv lock` si cambian dependencias.
 
-## References
+## Referencias
 
-- `README.md` — phases and commands.
-- `CONTEXT_LOG.md` — prompt-engineering constraints and triage domain rules.
-- `docs/adr/002-calculo-sla-horario-habil.md` — accepted SLA calculation design.
-- `docs/adr/000-template.md` — template for new ADRs.
+- `docs/constitution.md` — constitución del proyecto (prevalece sobre este archivo).
+- `docs/ROADMAP.md` — hitos H001–H004.
+- `docs/adr/003-arquitectura-hexagonal.md` — decisión arquitectónica adoptada.
+- `specs/001-triage-endpoint-manual.md` — contrato y escenarios BDD del H001.
