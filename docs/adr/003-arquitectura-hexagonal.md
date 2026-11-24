@@ -1,9 +1,9 @@
 # ADR-003: Adopción de Arquitectura Hexagonal (Puertos y Adaptadores) para IncidentOps
 
-- **Estado**: Propuesto
+- **Estado**: Aceptado
 - **Fecha**: 2026-11-24
 - **Autor(es)**: Equipo de Arquitectura & SRE — IncidentOps
-- **Reemplaza a**: *(Opcional: `ADR-XXX`, parcial o totalmente)*
+- **Reemplaza a**: Ninguno
 
 ---
 
