@@ -6,32 +6,32 @@ Historias de usuario (desde `spec.md`):
 
 ## Phase 1: Setup
 
-- [ ] T001 Crear `specs/002-active-incidents-summary/plan.md` y `tasks.md` (este archivo)
+- [X] T001 Crear `specs/002-active-incidents-summary/plan.md` y `tasks.md` (este archivo)
 
 ## Phase 2: Foundational (bloqueantes previos a las historias)
 
-- [ ] T002 Crear `src/application/ports.py` con `IncidentRepositoryPort` (`save_incident`, `get_incident`, `find_open_duplicates`, `list_active_incidents`, `check_health`)
-- [ ] T003 Crear `src/adapters/outbound/factory.py` con `DATABASE_URL` default `sqlite:///:memory:` y `build_repository()`
-- [ ] T004 Migrar persistencia de `src/incident_repository.py` a `src/adapters/outbound/sqlite_repository.py` implementando `IncidentRepositoryPort`
-- [ ] T005 Añadir `get_active_incidents_summary(component_filter, reference_time)` a `src/application/services.py`, consumiendo `list_active_incidents` del `IncidentRepositoryPort` y aplicando `evaluate_sla_status` del dominio (`src/domain/sla_calculator.py`) para `elapsed_minutes`, `is_breached` y `requires_escalation`.
-- [ ] T006 Configurar `[tool.ruff.lint] select=["E4","E7","E9","F","TID"]` en `pyproject.toml`
-- [ ] T007 Crear `ruff.toml` jerárquicos en `src/domain/`, `src/application/`, `src/adapters/inbound/` (TID251 banned-api, TID252 ban-relative-imports="parents")
+- [X] T002 Crear `src/application/ports.py` con `IncidentRepositoryPort` (`save_incident`, `get_incident`, `find_open_duplicates`, `list_active_incidents`, `check_health`)
+- [X] T003 Crear `src/adapters/outbound/factory.py` con `DATABASE_URL` default `sqlite:///:memory:` y `build_repository()`
+- [X] T004 Migrar persistencia de `src/incident_repository.py` a `src/adapters/outbound/sqlite_repository.py` implementando `IncidentRepositoryPort`
+- [X] T005 Añadir `get_active_incidents_summary(component_filter, reference_time)` a `src/application/services.py`, consumiendo `list_active_incidents` del `IncidentRepositoryPort` y aplicando `evaluate_sla_status` del dominio (`src/domain/sla_calculator.py`) para `elapsed_minutes`, `is_breached` y `requires_escalation`.
+- [X] T006 Configurar `[tool.ruff.lint] select=["E4","E7","E9","F","TID"]` en `pyproject.toml`
+- [X] T007 Crear `ruff.toml` jerárquicos en `src/domain/`, `src/application/`, `src/adapters/inbound/` (TID251 banned-api, TID252 ban-relative-imports="parents")
 
 ## Phase 3: US1 (P1) — API resumen activo
 
-- [ ] T008 [US1] Crear esquema `ActiveIncidentsSummaryResponse` en `src/adapters/inbound/api/schemas.py`
-- [ ] T009 [US1] Añadir ruta `GET /api/v1/incidents/summary` en `src/adapters/inbound/api/app.py` (`component` y `reference_time` opcionales; 200 con detalle vacío)
-- [ ] T010 [US1] Crear `tests/test_spec_002_summary.py` con 4 escenarios BDD (resumen global sin RESOLVED, filtro por componente, caso vacío, paridad CLI)
+- [X] T008 [US1] Crear esquema `ActiveIncidentsSummaryResponse` en `src/adapters/inbound/api/schemas.py`
+- [X] T009 [US1] Añadir ruta `GET /api/v1/incidents/summary` en `src/adapters/inbound/api/app.py` (`component` y `reference_time` opcionales; 200 con detalle vacío)
+- [X] T010 [US1] Crear `tests/test_spec_002_summary.py` con 4 escenarios BDD (resumen global sin RESOLVED, filtro por componente, caso vacío, paridad CLI)
 
 ## Phase 4: US2 (P2) — CLI summary
 
-- [ ] T011 [P] [US2] Añadir comando `summary [--component] [--reference-time]` a `src/adapters/inbound/cli.py` (salida JSON, código de salida 0)
-- [ ] T012 [US2] Verificar paridad API/CLI en `tests/test_spec_002_summary.py`
+- [X] T011 [P] [US2] Añadir comando `summary [--component] [--reference-time]` a `src/adapters/inbound/cli.py` (salida JSON, código de salida 0)
+- [X] T012 [US2] Verificar paridad API/CLI en `tests/test_spec_002_summary.py`
 
 ## Phase 5: Polish & Cross-Cutting
 
-- [ ] T013 Ejecutar `uv run ruff check src/` (verde) y `uv run pytest -v` (verde)
-- [ ] T014 Actualizar `AGENTS.md` a la estructura hexagonal actual (puertos, outbound, CLI `summary`, config Ruff).
+- [X] T013 Ejecutar `uv run ruff check src/` (verde) y `uv run pytest -v` (verde)
+- [X] T014 Actualizar `AGENTS.md` a la estructura hexagonal actual (puertos, outbound, CLI `summary`, config Ruff).
 
 ## Dependencias y orden
 

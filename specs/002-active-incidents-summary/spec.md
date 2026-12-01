@@ -46,11 +46,14 @@ Un usuario de la terminal necesita obtener el mismo resumen de incidentes activo
 - Un parámetro opcional `reference_time` permite evaluaciones deterministas; por defecto se usa el instante actual.
 - El filtro por componente vacío o solo con espacios se trata como si no hubiera filtro.
 - Solo se consideran incidentes activos: estados OPEN e IN_PROGRESS; RESOLVED queda excluido.
+- La respuesta correcta (HTTP 200 y salida JSON de la CLI) es un objeto con `total_active` (entero), `breached_count` (entero) e `incidents` (lista de detalle).
+- Cada elemento de `incidents` contiene `title`, `component`, `severity`, `status`, `elapsed_minutes` y `requires_escalation`.
+- Cuando no hay incidentes activos o el filtro no coincide, la respuesta es exitosa con `total_active=0`, `breached_count=0` e `incidents=[]`.
 
 ## Edge Cases
 
 - Componente inexistente o sin incidentes activos: resultado vacío (total activo 0, cero incumplimientos, detalle vacío).
-- Incidente exactamente en el umbral de incumplimiento de SLA o de escalamiento (75 %): se considera incumplido, y requiere escalamiento cuando las reglas del dominio lo indican.
+- Incidente exactamente en el límite del SLA: no se considera incumplido, porque `is_breached` requiere superar estrictamente los minutos permitidos. Un incidente abierto sin marca de resolución que alcanza el 75 % del SLA sí requiere escalamiento (`requires_escalation`), aunque no esté incumplido.
 
 ## Clarifications
 
@@ -61,7 +64,7 @@ Un usuario de la terminal necesita obtener el mismo resumen de incidentes activo
 ### Session 2026-12-01
 
 - Q: ¿Qué ocurre cuando el filtro por componente apunta a un componente inexistente o sin incidentes activos? → A: Resultado vacío: total activo 0, cero incumplimientos de SLA y detalle vacío; la consulta es exitosa.
-- Q: ¿Un incidente activo exactamente en el umbral de incumplimiento de SLA (o de escalamiento al 75 %) se cuenta como incumplido? → A: Sí, se considera incumplido, y requiere escalamiento cuando las reglas del dominio lo indican.
+- Q: ¿Un incidente activo exactamente en el umbral de incumplimiento de SLA (o de escalamiento al 75 %) se cuenta como incumplido? → A: No: `is_breached` exige superar estrictamente el SLA permitido. Al 75 % se activa `requires_escalation` si el incidente está abierto y no tiene marca de resolución; son reglas distintas del dominio.
 
 ## Requirements *(mandatory)*
 

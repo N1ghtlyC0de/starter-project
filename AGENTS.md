@@ -1,25 +1,27 @@
-# AGENTS.md — IncidentOps starter project (Semana 1)
+# AGENTS.md — IncidentOps (Semana 2, SDD con Spec Kit)
 
 Python backend gestionado con `uv`. Ejecuta todo desde la raíz del repositorio
-(`.../starter-project`). La **Constitución** (`docs/constitution.md`) prevalece sobre
-este archivo ante cualquier conflicto.
+(`.../starter-project`). La **Constitución oficial** (`.specify/memory/constitution.md`)
+prevalece sobre este archivo ante cualquier conflicto.
 
 ## Setup
 
 - Requisitos: Python >=3.10 y [`uv`](https://docs.astral.sh/uv/).
-- `uv sync` crea `.venv` e instala las dependencias declaradas en `pyproject.toml` /
-  `uv.lock` (FastAPI, Pydantic v2, Typer, uvicorn, tiktoken; desarrollo: pytest, httpx).
-- `.venv/`, `__pycache__/`, `*.db`, `.env` están en `.gitignore`.
+- `uv sync` crea `.venv` e instala dependencias de `pyproject.toml` / `uv.lock`
+  (FastAPI, Pydantic v2, Typer, uvicorn, tiktoken; desarrollo: pytest, httpx, ruff).
+- `.venv/`, `__pycache__/`, `*.db`, `.env`, `progress_snapshot.md` están en `.gitignore`.
 
 ## Comandos (desde la raíz)
 
 | Comando | Propósito |
 |---|---|
-| `uv run pytest -v` | Verificación principal: pruebas de aceptación BDD (4 escenarios de la spec 001). |
-| `uv run python -m src.adapters.inbound.cli triage --incident-id ... --raw-text ...` | Triaje desde terminal (salida JSON; código `0` / `1`). |
-| `uv run python -m src.domain.sla_calculator` | Aserts deterministas de SLA (P0/P1 24/7, P2/P3 horario hábil, escalamiento). |
+| `uv run pytest -v` | Verificación principal: 4 escenarios spec 001 + 5 pruebas spec 002 + verificación del puerto. |
+| `uv run ruff check src/` | Fronteras hexagonales (E4/E7/E9/F/TID) en verde. |
+| `uv run python -m src.adapters.inbound.cli triage --incident-id ... --raw-text ...` | Triaje (JSON; código `0` / `1`). |
+| `uv run python -m src.adapters.inbound.cli summary [--component ...] [--reference-time ...]` | Resumen de activos (JSON; código `0`). |
+| `uv run python -m src.domain.sla_calculator` | Aserts deterministas de SLA (P0/P1 24/7, P2/P3 hábil, escalamiento). |
 | `uv run python -m src.domain.triage_rules` | Tabla de triaje de los 10 incidentes de `data/sample_incidents.json`. |
-| `uv run python -m src.incident_repository --records 10000` | Benchmark SQLite (anti-patrón N+1 intencional). |
+| `uv run python -m src.incident_repository --records 10000` | Benchmark SQLite heredado (anti-patrón N+1 intencional). |
 | `uv run python -m src.context_audit --symbol <nombre>` | Auditoría de tokens (fuerza bruta vs grep vs LSP/AST). |
 | `uv run python -m src.context_audit --compare-formats` | Comparación de tokens JSON/YAML/CSV. |
 
@@ -32,48 +34,58 @@ Configuración de pytest en `pyproject.toml`: `pythonpath = ["."]`, `testpaths =
 
 ## Convenciones vigentes (verificadas)
 
-- Arquitectura Hexagonal (ADR-003): núcleo puro en `src/domain/`; caso de uso compartido en
-  `src/application/services.py` (`IncidentService.triage_incident`, `ValidationError`);
-  adaptadores primarios en `src/adapters/inbound/` (API REST y CLI); adaptadores
-  secundarios intercambiables en `src/adapters/outbound/`. Las dependencias apuntan hacia adentro.
-- La validación de entradas vacías/solo espacios vive **solo** en `IncidentService`: la API
-  la mapea a `422` y la CLI a código de salida `1`; no se duplica en los adaptadores.
+- Arquitectura Hexagonal (ADR-003): `adapters → application → domain`, nunca al revés.
+  - `src/application/ports.py`: `IncidentRepositoryPort` (`typing.Protocol`, `@runtime_checkable`)
+    con `save_incident`, `get_incident`, `find_open_duplicates`, `list_active_incidents`, `check_health`.
+  - `src/application/services.py`: `IncidentService` orquesta `triage_incident` y
+    `get_active_incidents_summary(component_filter, reference_time)`; el repositorio se inyecta
+    por constructor y lo construyen los adaptadores inbound vía `outbound.factory.build_repository()`.
+  - `src/adapters/outbound/`: `sqlite_repository.py` (implementa el puerto, migración de
+    `src/incident_repository.py`) y `factory.py` (`DATABASE_URL`, default `sqlite:///:memory:`).
+  - `src/adapters/inbound/`: API REST (`api/app.py`, `api/schemas.py`) y CLI (`cli.py`).
+- Validación de entradas vacías/solo espacios solo en `IncidentService`: API → `422`, CLI → `1`.
 - Usa `Optional[...]`, no `X | None` (compatibilidad con versiones <3.10).
-- Contratos públicos intactos: no reescribir los tipos de dominio ni las firmas de
-  `evaluate_sla_status`, `get_sla_rule_for_severity` o `classify_incident_report`.
-- `src/domain/sla_calculator.py` debe ser determinista y puro: sin `datetime.now()`.
+- Contratos públicos intactos: no reescribir las firmas de `evaluate_sla_status`,
+  `get_sla_rule_for_severity` o `classify_incident_report`.
+- `src/domain/sla_calculator.py` es determinista y puro: sin `datetime.now()`.
 
 ## Política de SLA (`src/domain/sla_calculator.py`, ADR-002)
 
 - P0 (60 min) y P1 (240 min): calendario continuo 24/7.
 - P2 (480 min) y P3 (1440 min): solo horario hábil, L–V 08:00–18:00 (600 min/día).
-- `_calculate_business_minutes(start, end)`: iteración diaria O(D), acumula segundos y
-  trunca una sola vez al final.
 - `end_time = resolved_at or reference_time` congela el reloj.
+- `is_breached = elapsed_minutes > max_resolution_minutes` (el límite exacto NO incumple).
 - `requires_escalation = status != "RESOLVED" and resolved_at is None and elapsed >= 75%`.
 
-## Triaje (`src/domain/triage_rules.py`)
+## Resumen de activos (spec 002)
 
-- Severidades P0–P3; componentes y equipos son vocabularios cerrados (`src/domain/models.py`).
-- Clasificar por impacto real, nunca por palabras de prisa ("hoy", "urgente" son trampas léxicas).
-- Clave de duplicados: `<componente>:<categoría>` en minúsculas y kebab-case.
-- Sin coincidencia: `P3`, `reporting-api`, `Platform-SRE`, rationale explícito.
+- `GET /api/v1/incidents/summary?component=&reference_time=` y CLI `summary [--component] [--reference-time]`.
+- Activos = `OPEN` / `IN_PROGRESS`; `RESOLVED` excluido. Filtro vacío/solo espacios = sin filtro.
+- Respuesta: `total_active`, `breached_count`, `incidents` (`title`, `component`, `severity`,
+  `status`, `elapsed_minutes`, `requires_escalation`). Vacío = 200 con `0`, `0`, `[]`.
+
+## Configuración Ruff (fronteras)
+
+- `pyproject.toml`: `[tool.ruff.lint] select = ["E4","E7","E9","F","TID"]`;
+  `ban-relative-imports = "parents"`.
+- `ruff.toml` jerárquicos (con `extend`) en `src/domain/`, `src/application/` y
+  `src/adapters/inbound/`: TID251 `banned-api` por capa y TID252.
 
 ## Estructura de directorios
 
 - `src/domain/` — entidades y reglas de negocio puras.
-- `src/application/` — casos de uso compartidos.
+- `src/application/` — puertos (`ports.py`) y casos de uso compartidos (`services.py`).
 - `src/adapters/inbound/` — API REST (`api/`) y CLI (`cli.py`).
-- `src/adapters/outbound/` — persistencia intercambiable (futura).
+- `src/adapters/outbound/` — persistencia intercambiable (`sqlite_repository.py`, `factory.py`).
 - `data/` — `sample_incidents.json` (10 incidentes).
 - `docs/adr/` — ADRs; `000-template.md` es la plantilla MADR.
-- `specs/` — especificaciones BDD por hito.
+- `specs/NNN-*/` — `spec.md`, `plan.md`, `tasks.md` por hito.
 - `tests/` — pruebas de aceptación con pytest.
 - `uv.lock` — no editar a mano; regenerar con `uv lock` si cambian dependencias.
 
 ## Referencias
 
-- `docs/constitution.md` — constitución del proyecto (prevalece sobre este archivo).
+- `.specify/memory/constitution.md` — constitución oficial (prevalece).
 - `docs/ROADMAP.md` — hitos H001–H004.
-- `docs/adr/003-arquitectura-hexagonal.md` — decisión arquitectónica adoptada.
-- `specs/001-triage-endpoint-manual.md` — contrato y escenarios BDD del H001.
+- `docs/adr/003-arquitectura-hexagonal.md` — decisión arquitectónica adoptada (ADR-001: SQLite stdlib).
+- `specs/001-triage-endpoint-manual.md` y `specs/002-active-incidents-summary/` — contratos y BDD.

@@ -1,0 +1,12 @@
+# Capa de aplicación: stdlib + dominio, sin frameworks ni acceso a BD.
+extend = "../../pyproject.toml"
+
+[lint.flake8-tidy-imports]
+ban-relative-imports = "parents"
+
+[lint.flake8-tidy-imports.banned-api]
+"fastapi" = { msg = "La aplicación no importa FastAPI (ADR-003)." }
+"typer" = { msg = "La aplicación no importa Typer (ADR-003)." }
+"sqlite3" = { msg = "La aplicación no importa SQLite (ADR-003)." }
+"sqlalchemy" = { msg = "La aplicación no importa ORMs (ADR-003)." }
+"src.adapters" = { msg = "La aplicación no depende de adaptadores (ADR-003)." }
