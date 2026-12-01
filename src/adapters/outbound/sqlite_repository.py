@@ -44,8 +44,16 @@ class SQLiteIncidentRepository:
                 status TEXT NOT NULL,
                 created_at TEXT NOT NULL,
                 resolved_at TEXT,
-                duplicate_group_key TEXT
+                duplicate_group_key TEXT,
+                recommended_team TEXT
             )
+            """
+        )
+        self._ensure_columns()
+        cursor.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_incidents_dup_key
+            ON incidents (duplicate_group_key, status)
             """
         )
         for rule in SLA_POLICY_TABLE.values():
@@ -63,6 +71,16 @@ class SQLiteIncidentRepository:
             )
         self.conn.commit()
 
+    def _ensure_columns(self) -> None:
+        """Añade columnas nuevas si la base heredada las omite (sin ORM)."""
+        existing = {
+            row["name"]
+            for row in self.conn.execute("PRAGMA table_info(incidents)").fetchall()
+        }
+        for column in ("duplicate_group_key", "recommended_team"):
+            if column not in existing:
+                self.conn.execute(f"ALTER TABLE incidents ADD COLUMN {column} TEXT")
+
     @staticmethod
     def _to_incident(row: sqlite3.Row) -> Incident:
         """Mapea una fila a la entidad de dominio."""
@@ -78,6 +96,8 @@ class SQLiteIncidentRepository:
                 if row["resolved_at"]
                 else None
             ),
+            recommended_team=row["recommended_team"],
+            duplicate_group_key=row["duplicate_group_key"],
         )
 
     def save_incident(
@@ -87,8 +107,8 @@ class SQLiteIncidentRepository:
             """
             INSERT OR REPLACE INTO incidents
             (incident_id, title, component, severity, status, created_at,
-             resolved_at, duplicate_group_key)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+             resolved_at, duplicate_group_key, recommended_team)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 incident.incident_id,
@@ -98,7 +118,8 @@ class SQLiteIncidentRepository:
                 incident.status,
                 incident.created_at.isoformat(),
                 incident.resolved_at.isoformat() if incident.resolved_at else None,
-                duplicate_group_key,
+                duplicate_group_key or incident.duplicate_group_key,
+                incident.recommended_team,
             ),
         )
         self.conn.commit()

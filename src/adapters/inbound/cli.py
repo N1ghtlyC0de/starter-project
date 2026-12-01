@@ -8,7 +8,13 @@ from typing import Optional
 import typer
 
 from src.adapters.outbound.factory import build_repository
-from src.application.services import IncidentService, ValidationError
+from src.application.services import (
+    IncidentAlreadyExistsError,
+    IncidentNotFoundError,
+    IncidentService,
+    InvalidReferenceTimeError,
+    ValidationError,
+)
 
 app = typer.Typer()
 service = IncidentService(repository=build_repository())
@@ -46,24 +52,73 @@ def triage(
     )
 
 
+def _json_default(value: object) -> object:
+    """Serializa fechas en ISO 8601 para igualar la salida de la API."""
+    if isinstance(value, datetime):
+        return value.isoformat()
+    return str(value)
+
+
+def _parse_iso(value: Optional[str], flag: str) -> Optional[datetime]:
+    """Convierte una opción ISO 8601 o informa del error con código 1."""
+    if not value:
+        return None
+    try:
+        return datetime.fromisoformat(value)
+    except ValueError as exc:
+        typer.echo(f"Error: {flag} no es ISO 8601 válido.", err=True)
+        raise typer.Exit(code=1) from exc
+
+
 @app.command()
 def summary(
     component: Optional[str] = typer.Option(None, "--component"),
     reference_time: Optional[str] = typer.Option(None, "--reference-time"),
 ) -> None:
     """Imprime el resumen de incidentes activos en JSON."""
-    reference: Optional[datetime] = None
-    if reference_time:
-        try:
-            reference = datetime.fromisoformat(reference_time)
-        except ValueError as exc:
-            typer.echo("Error: reference_time no es ISO 8601 válido.", err=True)
-            raise typer.Exit(code=1) from exc
-
     resultado = service.get_active_incidents_summary(
-        component_filter=component, reference_time=reference
+        component_filter=component,
+        reference_time=_parse_iso(reference_time, "--reference-time"),
     )
     typer.echo(json.dumps(asdict(resultado), ensure_ascii=False))
+
+
+@app.command()
+def create(
+    title: str = typer.Option(..., "--title"),
+    raw_text: str = typer.Option(..., "--raw-text"),
+    incident_id: Optional[str] = typer.Option(None, "--incident-id"),
+    created_at: Optional[str] = typer.Option(None, "--created-at"),
+) -> None:
+    """Registra un incidente e imprime el resultado en JSON."""
+    try:
+        resultado = service.create_incident(
+            title=title,
+            raw_text=raw_text,
+            incident_id=incident_id,
+            created_at=_parse_iso(created_at, "--created-at"),
+        )
+    except (ValidationError, IncidentAlreadyExistsError) as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(json.dumps(asdict(resultado), default=_json_default, ensure_ascii=False))
+
+
+@app.command()
+def sla(
+    incident_id: str = typer.Option(..., "--incident-id"),
+    reference_time: Optional[str] = typer.Option(None, "--reference-time"),
+) -> None:
+    """Audita el SLA de un incidente e imprime el resultado en JSON."""
+    try:
+        resultado = service.evaluate_incident_sla(
+            incident_id,
+            reference_time=_parse_iso(reference_time, "--reference-time"),
+        )
+    except (IncidentNotFoundError, InvalidReferenceTimeError) as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(json.dumps(asdict(resultado), default=_json_default, ensure_ascii=False))
 
 
 if __name__ == "__main__":

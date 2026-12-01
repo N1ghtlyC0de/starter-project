@@ -7,12 +7,21 @@ from fastapi import FastAPI, HTTPException, Query
 
 from src.adapters.inbound.api.schemas import (
     ActiveIncidentsSummaryResponse,
+    CreateIncidentRequest,
+    IncidentCreatedResponse,
+    SLAEvaluationResponse,
     TriageRequest,
     TriageResponse,
 )
 from src.adapters.outbound.factory import build_repository
 from src.application.ports import IncidentRepositoryPort
-from src.application.services import IncidentService, ValidationError
+from src.application.services import (
+    IncidentAlreadyExistsError,
+    IncidentNotFoundError,
+    IncidentService,
+    InvalidReferenceTimeError,
+    ValidationError,
+)
 
 
 def create_app(repository: Optional[IncidentRepositoryPort] = None) -> FastAPI:
@@ -29,6 +38,40 @@ def create_app(repository: Optional[IncidentRepositoryPort] = None) -> FastAPI:
         except ValidationError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         return TriageResponse.model_validate(resultado)
+
+    @app.post(
+        "/api/v1/incidents",
+        response_model=IncidentCreatedResponse,
+        status_code=201,
+    )
+    def create_incident(request: CreateIncidentRequest) -> IncidentCreatedResponse:
+        try:
+            resultado = service.create_incident(
+                title=request.title,
+                raw_text=request.raw_text,
+                incident_id=request.incident_id,
+                created_at=request.created_at,
+            )
+        except ValidationError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except IncidentAlreadyExistsError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        return IncidentCreatedResponse.model_validate(resultado)
+
+    @app.get(
+        "/api/v1/incidents/{incident_id}/sla", response_model=SLAEvaluationResponse
+    )
+    def incident_sla(
+        incident_id: str,
+        reference_time: Optional[datetime] = Query(default=None),
+    ) -> SLAEvaluationResponse:
+        try:
+            resultado = service.evaluate_incident_sla(incident_id, reference_time)
+        except IncidentNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except InvalidReferenceTimeError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return SLAEvaluationResponse.model_validate(resultado)
 
     @app.get(
         "/api/v1/incidents/summary", response_model=ActiveIncidentsSummaryResponse

@@ -1,6 +1,7 @@
 """Esquemas Pydantic v2 de la API REST de IncidentOps."""
 
-from typing import List
+from datetime import datetime
+from typing import List, Optional
 
 from pydantic import BaseModel
 
@@ -24,6 +25,48 @@ class TriageResponse(BaseModel):
     duplicate_group_key: str
     rationale: str
     consistency_ratio: float
+
+    model_config = {"from_attributes": True}
+
+
+class CreateIncidentRequest(BaseModel):
+    """Cuerpo del registro de un incidente."""
+
+    title: str
+    raw_text: str
+    incident_id: Optional[str] = None
+    created_at: Optional[datetime] = None
+
+
+class IncidentCreatedResponse(BaseModel):
+    """Resultado del registro con clasificación y señal de duplicado."""
+
+    incident_id: str
+    title: str
+    component: ComponentName
+    severity: SeverityLevel
+    recommended_team: TeamName
+    duplicate_group_key: str
+    rationale: str
+    consistency_ratio: float
+    status: IncidentStatus
+    created_at: datetime
+    is_duplicate: bool
+    duplicate_of: Optional[str] = None
+
+    model_config = {"from_attributes": True}
+
+
+class SLAEvaluationResponse(BaseModel):
+    """Evaluación determinista del SLA de un incidente registrado."""
+
+    incident_id: str
+    severity: SeverityLevel
+    elapsed_minutes: int
+    allowed_minutes: int
+    remaining_minutes: int
+    is_breached: bool
+    requires_escalation: bool
 
     model_config = {"from_attributes": True}
 
