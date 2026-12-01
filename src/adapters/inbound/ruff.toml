@@ -6,6 +6,7 @@ ban-relative-imports = "parents"
 
 [lint.flake8-tidy-imports.banned-api]
 "sqlite3" = { msg = "Los adaptadores inbound no acceden a SQLite directamente." }
+"psycopg" = { msg = "Los adaptadores inbound no acceden a PostgreSQL directamente." }
 "sqlalchemy" = { msg = "Los adaptadores inbound no importan ORMs." }
 "src.adapters.outbound.sqlite_repository" = { msg = "Usar src.adapters.outbound.factory." }
 "src.adapters.outbound.postgres_repository" = { msg = "Usar src.adapters.outbound.factory." }

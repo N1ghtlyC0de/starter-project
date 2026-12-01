@@ -7,7 +7,7 @@ from typing import Optional
 
 import typer
 
-from src.adapters.outbound.factory import build_repository
+from src.adapters.outbound.factory import create_repository
 from src.application.services import (
     IncidentAlreadyExistsError,
     IncidentNotFoundError,
@@ -17,12 +17,26 @@ from src.application.services import (
 )
 
 app = typer.Typer()
-service = IncidentService(repository=build_repository())
+service = IncidentService(repository=create_repository())
 
 
 @app.callback()
 def callback() -> None:
     """Utilidades de IncidentOps desde la terminal."""
+
+
+@app.command()
+def health() -> None:
+    """Verifica la salud operativa y conectividad de la base de datos."""
+    if service.check_health():
+        typer.echo(
+            json.dumps({"status": "ok", "database": "connected"}, ensure_ascii=False)
+        )
+        return
+    typer.echo(
+        json.dumps({"status": "error", "database": "unavailable"}, ensure_ascii=False)
+    )
+    raise typer.Exit(code=1)
 
 
 @app.command()

@@ -1,22 +1,37 @@
-"""Fábrica de repositorios: selecciona el adaptador según `DATABASE_URL`."""
+"""Fábrica de repositorios: selecciona SQLite o PostgreSQL según `DATABASE_URL`."""
 
 import os
 from typing import Optional
 
+from src.adapters.outbound.postgres_repository import PostgresIncidentRepository
 from src.adapters.outbound.sqlite_repository import SQLiteIncidentRepository
 from src.application.ports import IncidentRepositoryPort
 
 DEFAULT_DATABASE_URL = "sqlite:///:memory:"
 SQLITE_PREFIX = "sqlite:///"
+POSTGRESQL_PREFIX = "postgresql://"
+POSTGRES_ALIAS_PREFIX = "postgres://"
 
 
-def build_repository(database_url: Optional[str] = None) -> IncidentRepositoryPort:
+def create_repository(database_url: Optional[str] = None) -> IncidentRepositoryPort:
     """Construye el repositorio indicado por `DATABASE_URL` (o por argumento)."""
-    url = (
+    raw_url = (
         database_url
         if database_url is not None
-        else os.environ.get("DATABASE_URL", DEFAULT_DATABASE_URL)
+        else os.environ.get("DATABASE_URL")
     )
-    if not url.startswith(SQLITE_PREFIX):
-        raise ValueError(f"DATABASE_URL no soportada aún: {url}")
-    return SQLiteIncidentRepository(db_path=url[len(SQLITE_PREFIX) :])
+    url = raw_url.strip() if raw_url else ""
+    if not url:
+        url = DEFAULT_DATABASE_URL
+
+    if url.startswith(SQLITE_PREFIX):
+        return SQLiteIncidentRepository(db_path=url[len(SQLITE_PREFIX) :])
+    if url.startswith(POSTGRESQL_PREFIX):
+        return PostgresIncidentRepository(dsn=url)
+    if url.startswith(POSTGRES_ALIAS_PREFIX):
+        normalized = POSTGRESQL_PREFIX + url[len(POSTGRES_ALIAS_PREFIX) :]
+        return PostgresIncidentRepository(dsn=normalized)
+    raise ValueError(f"DATABASE_URL no soportada: {url}")
+
+
+build_repository = create_repository

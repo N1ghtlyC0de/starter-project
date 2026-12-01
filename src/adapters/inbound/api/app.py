@@ -3,17 +3,18 @@
 from datetime import datetime
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Response
 
 from src.adapters.inbound.api.schemas import (
     ActiveIncidentsSummaryResponse,
     CreateIncidentRequest,
+    HealthResponse,
     IncidentCreatedResponse,
     SLAEvaluationResponse,
     TriageRequest,
     TriageResponse,
 )
-from src.adapters.outbound.factory import build_repository
+from src.adapters.outbound.factory import create_repository
 from src.application.ports import IncidentRepositoryPort
 from src.application.services import (
     IncidentAlreadyExistsError,
@@ -28,8 +29,15 @@ def create_app(repository: Optional[IncidentRepositoryPort] = None) -> FastAPI:
     """Construye la aplicación FastAPI inyectando el repositorio elegido."""
     app = FastAPI(title="IncidentOps — Triaje", version="0.1.0")
     service = IncidentService(
-        repository=repository if repository is not None else build_repository()
+        repository=repository if repository is not None else create_repository()
     )
+
+    @app.get("/health", response_model=HealthResponse)
+    def health(response: Response) -> HealthResponse:
+        if service.check_health():
+            return HealthResponse(status="ok", database="connected")
+        response.status_code = 503
+        return HealthResponse(status="error", database="unavailable")
 
     @app.post("/api/v1/incidents/triage", response_model=TriageResponse)
     def triage(request: TriageRequest) -> TriageResponse:

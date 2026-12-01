@@ -1,11 +1,18 @@
 """Esquemas Pydantic v2 de la API REST de IncidentOps."""
 
 from datetime import datetime
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from pydantic import BaseModel
 
 from src.domain.models import ComponentName, IncidentStatus, SeverityLevel, TeamName
+
+
+class HealthResponse(BaseModel):
+    """Estado de salud operativa y conectividad de la base de datos."""
+
+    status: Literal["ok", "error"]
+    database: Literal["connected", "unavailable"]
 
 
 class TriageRequest(BaseModel):

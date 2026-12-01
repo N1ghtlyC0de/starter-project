@@ -87,6 +87,15 @@ class IncidentService:
     def __init__(self, repository: Optional[IncidentRepositoryPort] = None) -> None:
         self._repository = repository
 
+    def check_health(self) -> bool:
+        """Verifica conectividad real del almacenamiento sin propagar errores crudos."""
+        if self._repository is None:
+            return False
+        try:
+            return bool(self._repository.check_health())
+        except Exception:
+            return False
+
     def triage_incident(self, incident_id: str, raw_text: str) -> TriageResult:
         """Clasifica un reporte validando que ambos campos tengan contenido."""
         if not incident_id.strip():
