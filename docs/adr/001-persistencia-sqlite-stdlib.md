@@ -1,9 +1,10 @@
 # ADR-001: Persistencia de Incidentes con SQLite de la Biblioteca Estándar (sin ORM)
 
-- **Estado**: Aceptado
+- **Estado**: Aceptado (reemplazado parcialmente por ADR-004)
 - **Fecha**: 2026-11-24
 - **Autor(es)**: Equipo de Arquitectura & SRE — IncidentOps
 - **Reemplaza a**: Ninguno
+- **Reemplazado parcialmente por**: ADR-004
 
 ---
 

@@ -1,6 +1,6 @@
-<!-- Sync Impact Report: 1.0.0 → 1.0.1; conciseness refinement
-- Modified principles: I, II, III (streamlined; ADR-001/ADR-003 cited as existing)
-- Removed: rationale, detailed Section 2, release/PR/tag rules, coverage rule, TODO(<CAMPO>) -->
+<!-- Sync Impact Report: 1.0.1 → 1.1.0 (MINOR: expansión material de III)
+- Modified: III (ADR-001 SQLite stdlib por defecto/desarrollo; ADR-004 psycopg sin ORM y selección dual vía DATABASE_URL)
+- II verificado sin cambios; sin secciones añadidas/eliminadas; Last Amended 2026-12-01 -->
 
 # IncidentOps Constitution
 
@@ -26,7 +26,9 @@ Las dependencias apuntan hacia adentro: adaptadores → aplicación → dominio,
 
 ### III. Gobernanza Técnica y Calidad
 - Gestión con `uv`; Python >= 3.10.
-- SQLite3 de la biblioteca estándar, sin ORMs pesados, conforme a ADR-001 hasta que otro ADR lo reemplace.
+- Persistencia: ADR-001 fija SQLite3 de la biblioteca estándar como motor por defecto
+  y de desarrollo, sin ORMs pesados; ADR-004 añade `psycopg[binary]` (driver, no ORM)
+  para PostgreSQL, con selección dual vía `DATABASE_URL`.
 - `uv run ruff check src/` para verificar fronteras hexagonales.
 - `uv run pytest -v` para pruebas BDD (`Given / When / Then`).
 - Cualquier decisión estructural difícil de revertir requiere ADR (MADR) previo.
@@ -36,4 +38,4 @@ Las dependencias apuntan hacia adentro: adaptadores → aplicación → dominio,
 - Las enmiendas se registran con nueva versión y fecha de modificación.
 - Versionado semántico: MAJOR.MINOR.PATCH.
 
-**Version**: 1.0.1 | **Ratified**: 2026-11-24 | **Last Amended**: 2026-11-24
+**Version**: 1.1.0 | **Ratified**: 2026-11-24 | **Last Amended**: 2026-12-01
