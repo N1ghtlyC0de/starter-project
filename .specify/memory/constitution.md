@@ -1,8 +1,8 @@
-<!-- Sync Impact Report: 1.1.0 → 1.2.0 (MINOR: regla ADR-005 de clasificador de triaje)
-- Modified: I (triaje determinista pasa a línea base + fallback detrás de TriageClassifierPort; dominio sigue puro)
-- Modified: III (ADR-005 añadido: clasificadores de IA solo en src/adapters/outbound/, fallback determinista garantizado y pruebas 100% offline)
-- II verificado sin cambios; sin secciones añadidas/eliminadas; Last Amended 2026-12-10
-- Historial previo: 1.0.1 → 1.1.0 (MINOR: ADR-001 SQLite stdlib; ADR-004 psycopg dual vía DATABASE_URL), 2026-12-01 -->
+<!-- Sync Impact Report: 1.2.0 → 1.3.0 (MINOR: regla ADR-006 de plataforma de evaluación de agentes)
+- Added: IV (Evaluación de Agentes fuera del núcleo: evals/, perfil eval, mlflow prohibido por Ruff, scorers deterministas + LLM-as-a-Judge, auditoría humana)
+- III ampliado: ADR-006 añadido a la lista de decisiones estructurales
+- I y II verificados sin cambios; Last Amended 2026-12-10
+- Historial previo: 1.1.0 → 1.2.0 (MINOR: ADR-005 clasificador de triaje), 1.0.1 → 1.1.0 (ADR-001/ADR-004), 2026-12-01 -->
 
 # IncidentOps Constitution
 
@@ -40,10 +40,26 @@ Las dependencias apuntan hacia adentro: adaptadores → aplicación → dominio,
   determinista garantizado al núcleo y pruebas automatizadas 100 % offline (sin
   red, Docker ni LLM real); `src/domain/` y `src/application/` no importan
   LangGraph, LangChain, clientes LLM ni el SDK de MCP.
+- ADR-006: la plataforma de evaluación es MLflow 3 autohospedado bajo el perfil
+  `eval` de `docker-compose.yml`; es una decisión estructural y requiere ADR.
+
+### IV. Evaluación de Agentes fuera del Núcleo (ADR-006)
+Todo el código de evaluación reside en `evals/`, nunca en `src/`.
+- `mlflow` queda prohibido por Ruff (`TID251`) en `src/domain/`, `src/application/`
+  y `src/adapters/inbound/`; la dirección de dependencia es siempre `evals/ → src/`.
+- Las evaluaciones se ejecutan contra contenedores dedicados del perfil `eval`
+  (`db-eval` pgvector en :5433, `mlflow` en :5000) y **nunca** alteran la base
+  operativa `db` (:5432); una guarda explícita exige base de nombre terminado en
+  `_eval` y distinta de `DATABASE_URL`.
+- Toda evaluación combina **scorers deterministas** sobre contratos estructurados
+  (severidad, equipo, decisión de duplicado, estrategia) con un **LLM-as-a-Judge**
+  parametrizado por `GEMINI_JUDGE_MODEL` (distinto de `GEMINI_MODEL`, con
+  `generate_rationale_first=True`), más pruebas unitarias 100 % offline en `tests/`
+  y auditoría periódica del juez contra juicio humano.
 
 ## Governance
 - Esta Constitución prevalece sobre `AGENTS.md`, ADRs y scripts.
 - Las enmiendas se registran con nueva versión y fecha de modificación.
 - Versionado semántico: MAJOR.MINOR.PATCH.
 
-**Version**: 1.2.0 | **Ratified**: 2026-11-24 | **Last Amended**: 2026-12-10
+**Version**: 1.3.0 | **Ratified**: 2026-11-24 | **Last Amended**: 2026-12-10

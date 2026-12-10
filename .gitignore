@@ -9,3 +9,7 @@ venv/
 .pytest_cache/
 .vscode/
 progress_snapshot.md
+
+# Reportes temporales de evaluación (ADR-006): no versionar.
+evals/*_report.md
+mlruns/

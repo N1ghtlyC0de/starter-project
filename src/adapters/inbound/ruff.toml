@@ -12,6 +12,7 @@ ban-relative-imports = "parents"
 "langchain_core" = { msg = "Los adaptadores inbound no importan LangChain directamente." }
 "langchain_google_genai" = { msg = "Los adaptadores inbound no importan clientes LLM directamente." }
 "pgvector" = { msg = "Los adaptadores inbound no importan pgvector directamente." }
+"mlflow" = { msg = "Los adaptadores inbound no importan MLflow; la evaluación vive en evals/ (ADR-006)." }
 "src.adapters.outbound.sqlite_repository" = { msg = "Usar src.adapters.outbound.factory." }
 "src.adapters.outbound.postgres_repository" = { msg = "Usar src.adapters.outbound.factory." }
 "src.adapters.outbound.pgvector_semantic_store" = { msg = "Usar src.adapters.outbound.factory." }
