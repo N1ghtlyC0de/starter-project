@@ -10,5 +10,10 @@ ban-relative-imports = "parents"
 "sqlite3" = { msg = "El dominio no importa SQLite (ADR-003)." }
 "psycopg" = { msg = "El dominio no importa drivers de PostgreSQL (ADR-003/ADR-004)." }
 "sqlalchemy" = { msg = "El dominio no importa ORMs (ADR-003)." }
+"mcp" = { msg = "El dominio no importa el SDK de MCP (ADR-003)." }
+"langgraph" = { msg = "El dominio no importa LangGraph (ADR-003)." }
+"langchain_core" = { msg = "El dominio no importa LangChain (ADR-003)." }
+"langchain_google_genai" = { msg = "El dominio no importa clientes LLM (ADR-003)." }
+"pgvector" = { msg = "El dominio no importa pgvector (ADR-003)." }
 "src.application" = { msg = "El dominio no depende de aplicación (ADR-003)." }
 "src.adapters" = { msg = "El dominio no depende de adaptadores (ADR-003)." }

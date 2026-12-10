@@ -7,17 +7,16 @@ from typing import Optional
 
 import typer
 
-from src.adapters.outbound.factory import create_repository
+from src.adapters.outbound.factory import create_incident_service
 from src.application.services import (
     IncidentAlreadyExistsError,
     IncidentNotFoundError,
-    IncidentService,
     InvalidReferenceTimeError,
     ValidationError,
 )
 
 app = typer.Typer()
-service = IncidentService(repository=create_repository())
+service = create_incident_service()
 
 
 @app.callback()
