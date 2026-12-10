@@ -1,8 +1,8 @@
 """Entidades de dominio y tipos de datos para IncidentOps."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
-from typing import List, Literal, Optional
+from typing import List, Literal, Optional, Tuple
 
 SeverityLevel = Literal["P0", "P1", "P2", "P3"]
 IncidentStatus = Literal["OPEN", "IN_PROGRESS", "ESCALATION_REQUIRED", "RESOLVED"]
@@ -73,6 +73,8 @@ class TriageResult:
     duplicate_group_key: str
     rationale: str
     consistency_ratio: float = 1.0
+    strategy: str = "heuristic"
+    similar_incident_ids: Tuple[str, ...] = field(default_factory=tuple)
 
 
 @dataclass(frozen=True)

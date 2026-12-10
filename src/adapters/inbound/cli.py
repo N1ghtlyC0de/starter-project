@@ -59,6 +59,8 @@ def triage(
                 "duplicate_group_key": resultado.duplicate_group_key,
                 "rationale": resultado.rationale,
                 "consistency_ratio": resultado.consistency_ratio,
+                "strategy": resultado.strategy,
+                "similar_incident_ids": list(resultado.similar_incident_ids),
             },
             ensure_ascii=False,
         )

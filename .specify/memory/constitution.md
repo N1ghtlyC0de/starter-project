@@ -1,6 +1,8 @@
-<!-- Sync Impact Report: 1.0.1 → 1.1.0 (MINOR: expansión material de III)
-- Modified: III (ADR-001 SQLite stdlib por defecto/desarrollo; ADR-004 psycopg sin ORM y selección dual vía DATABASE_URL)
-- II verificado sin cambios; sin secciones añadidas/eliminadas; Last Amended 2026-12-01 -->
+<!-- Sync Impact Report: 1.1.0 → 1.2.0 (MINOR: regla ADR-005 de clasificador de triaje)
+- Modified: I (triaje determinista pasa a línea base + fallback detrás de TriageClassifierPort; dominio sigue puro)
+- Modified: III (ADR-005 añadido: clasificadores de IA solo en src/adapters/outbound/, fallback determinista garantizado y pruebas 100% offline)
+- II verificado sin cambios; sin secciones añadidas/eliminadas; Last Amended 2026-12-10
+- Historial previo: 1.0.1 → 1.1.0 (MINOR: ADR-001 SQLite stdlib; ADR-004 psycopg dual vía DATABASE_URL), 2026-12-01 -->
 
 # IncidentOps Constitution
 
@@ -16,6 +18,7 @@ Todo el motor de reglas de negocio reside únicamente en `src/domain/`
 - Clave de duplicados: `<componente>:<categoría>` en minúsculas y kebab-case.
 - `sla_calculator.py` es determinista y puro: sin `datetime.now()`.
 - Validación de entradas vacías/solo espacios solo en `IncidentService`; API → `422`, CLI → salida `1`.
+- ADR-005: el triaje determinista (`classify_incident_report`) deja de ser el único clasificador y pasa a ser la **línea base y el fallback** detrás de `TriageClassifierPort`; `src/domain/` sigue 100 % puro y determinista (sin LLM, LangGraph ni SDK de MCP).
 
 ### II. Arquitectura Hexagonal (ADR-003)
 Las dependencias apuntan hacia adentro: adaptadores → aplicación → dominio, nunca al revés.
@@ -32,10 +35,15 @@ Las dependencias apuntan hacia adentro: adaptadores → aplicación → dominio,
 - `uv run ruff check src/` para verificar fronteras hexagonales.
 - `uv run pytest -v` para pruebas BDD (`Given / When / Then`).
 - Cualquier decisión estructural difícil de revertir requiere ADR (MADR) previo.
+- ADR-005: todo clasificador de triaje con IA reside únicamente en
+  `src/adapters/outbound/` implementando `TriageClassifierPort`, con un fallback
+  determinista garantizado al núcleo y pruebas automatizadas 100 % offline (sin
+  red, Docker ni LLM real); `src/domain/` y `src/application/` no importan
+  LangGraph, LangChain, clientes LLM ni el SDK de MCP.
 
 ## Governance
 - Esta Constitución prevalece sobre `AGENTS.md`, ADRs y scripts.
 - Las enmiendas se registran con nueva versión y fecha de modificación.
 - Versionado semántico: MAJOR.MINOR.PATCH.
 
-**Version**: 1.1.0 | **Ratified**: 2026-11-24 | **Last Amended**: 2026-12-01
+**Version**: 1.2.0 | **Ratified**: 2026-11-24 | **Last Amended**: 2026-12-10

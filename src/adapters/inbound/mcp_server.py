@@ -61,13 +61,19 @@ def _parse_iso(value: Optional[str], field_name: str) -> Optional[datetime]:
 
 @mcp.tool()
 def triage_incident(incident_id: str, raw_text: str) -> dict:
-    """Clasifica un reporte de incidente de forma determinista sin persistir cambios.
+    """Clasifica un reporte de incidente mediante el agente de triaje sin persistir cambios.
 
     Funcionamiento y efectos:
         Operación de solo consulta (no crea, modifica ni elimina registros en la base
-        de datos). Ejecuta el motor determinista de triaje del dominio para asignar
-        severidad (`P0`–`P3`), componente afectado, equipo responsable y clave de
-        agrupación de duplicados (`<componente>:<categoría>`).
+        de datos). Clasifica a través de `TriageClassifierPort` (ADR-005): cuando hay
+        `GEMINI_API_KEY`, el agente LangGraph razona sobre el impacto real aunque
+        falten palabras clave literales y consulta la memoria semántica de incidentes
+        pasados como contexto, exponiendo sus IDs en `similar_incident_ids`. Ante
+        ausencia de clave, error/timeout del proveedor o una salida fuera de los
+        literales válidos, degrada de forma automática y silenciosa al motor
+        determinista del dominio (`strategy="heuristic_fallback"`), de modo que el
+        triaje nunca deja de responder. Asigna severidad (`P0`–`P3`), componente,
+        equipo responsable y clave de agrupación de duplicados.
 
     Args:
         incident_id: Identificador del incidente a evaluar (cadena no vacía).
@@ -81,12 +87,18 @@ def triage_incident(incident_id: str, raw_text: str) -> dict:
         - `recommended_team` (str): Equipo recomendado (`Backend-Core`,
           `Platform-SRE`, `Data-DBA` o `Security-IAM`).
         - `duplicate_group_key` (str): Clave en kebab-case para agrupar duplicados.
-        - `rationale` (str): Justificación determinista de la clasificación.
+        - `rationale` (str): Justificación de la clasificación.
         - `consistency_ratio` (float): Factor de consistencia de la regla aplicada.
+        - `strategy` (str): Estrategia que produjo el resultado (`langgraph_agent`
+          con el agente, `heuristic_fallback` tras degradar al motor determinista, o
+          `heuristic` en modo determinista por configuración).
+        - `similar_incident_ids` (list[str]): Hasta 3 identificadores de incidentes
+          pasados recuperados de la memoria semántica como contexto (vacío si no hay
+          almacén configurado o no se encontraron coincidencias).
 
     Raises:
         ValidationError: Si `incident_id` o `raw_text` están vacíos o solo contienen
-            espacios en blanco.
+            espacios en blanco (validado antes de invocar el agente o la memoria).
     """
     logger.debug("Invocando triage_incident para incident_id=%s", incident_id)
     resultado = service.triage_incident(incident_id, raw_text)
@@ -104,9 +116,14 @@ def create_incident(
 
     Funcionamiento y efectos:
         Operación con efecto persistente (escribe un nuevo registro en el repositorio
-        activo con estado inicial `OPEN`). Ejecuta primero el triaje determinista del
-        reporte, busca incidentes abiertos existentes (`OPEN`, `IN_PROGRESS` o
-        `ESCALATION_REQUIRED`, excluyendo `RESOLVED` y el propio identificador) con
+        activo con estado inicial `OPEN`). Ejecuta primero el triaje a través de
+        `TriageClassifierPort` (ADR-005): el agente LangGraph clasifica el impacto
+        real con la memoria semántica de incidentes pasados como contexto cuando hay
+        `GEMINI_API_KEY`, y degrada de forma automática y silenciosa al motor
+        determinista del dominio ante ausencia de clave, error/timeout del proveedor
+        o salida inválida (`triage_strategy="heuristic_fallback"`), sin dejar de
+        responder. Luego busca incidentes abiertos existentes (`OPEN`, `IN_PROGRESS`
+        o `ESCALATION_REQUIRED`, excluyendo `RESOLVED` y el propio identificador) con
         la misma `duplicate_group_key` para señalar el más antiguo en `duplicate_of`,
         y guarda el incidente resultante.
 
@@ -135,6 +152,10 @@ def create_incident(
         - `is_duplicate` (bool): `True` si existe al menos un duplicado abierto.
         - `duplicate_of` (Optional[str]): Identificador del duplicado abierto más
           antiguo, o `None` si no hay duplicados abiertos.
+        - `triage_strategy` (str): Estrategia de triaje aplicada (`langgraph_agent`,
+          `heuristic_fallback` o `heuristic`).
+        - `similar_incident_ids` (list[str]): Hasta 3 identificadores de incidentes
+          similares recuperados de la memoria semántica como contexto del triaje.
 
     Raises:
         ValidationError: Si `title` o `raw_text` están vacíos o solo contienen

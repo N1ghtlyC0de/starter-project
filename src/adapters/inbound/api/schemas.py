@@ -1,7 +1,7 @@
 """Esquemas Pydantic v2 de la API REST de IncidentOps."""
 
 from datetime import datetime
-from typing import List, Literal, Optional
+from typing import List, Literal, Optional, Tuple
 
 from pydantic import BaseModel
 
@@ -32,6 +32,8 @@ class TriageResponse(BaseModel):
     duplicate_group_key: str
     rationale: str
     consistency_ratio: float
+    strategy: str
+    similar_incident_ids: Tuple[str, ...]
 
     model_config = {"from_attributes": True}
 
@@ -60,6 +62,8 @@ class IncidentCreatedResponse(BaseModel):
     created_at: datetime
     is_duplicate: bool
     duplicate_of: Optional[str] = None
+    triage_strategy: str
+    similar_incident_ids: Tuple[str, ...]
 
     model_config = {"from_attributes": True}
 

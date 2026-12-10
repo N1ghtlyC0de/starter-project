@@ -7,6 +7,7 @@ from src.domain.models import (
     Incident,
     IncidentStatus,
     SimilarIncidentMatch,
+    TriageResult,
 )
 
 
@@ -65,6 +66,20 @@ class IncidentSemanticSearchPort(Protocol):
         min_similarity: float = 0.45,
     ) -> List[SimilarIncidentMatch]:
         """Devuelve los incidentes semánticamente más parecidos al texto de consulta."""
+        ...
+
+
+@runtime_checkable
+class TriageClassifierPort(Protocol):
+    """Contrato de clasificación de triaje (ADR-005).
+
+    Implementado por el motor determinista (`RuleBasedTriageClassifier`) y por el
+    agente `LangGraphTriageAgent`; ambos viven en `src/adapters/outbound/`. El
+    dominio permanece puro y es la línea base/fallback de este puerto.
+    """
+
+    def classify(self, incident_id: str, raw_text: str) -> TriageResult:
+        """Clasifica un reporte y devuelve el resultado estructurado de triaje."""
         ...
 
 
