@@ -6,6 +6,7 @@ from typing import Optional
 from src.adapters.outbound.postgres_repository import PostgresIncidentRepository
 from src.adapters.outbound.sqlite_repository import SQLiteIncidentRepository
 from src.application.ports import IncidentRepositoryPort
+from src.application.services import IncidentService
 
 DEFAULT_DATABASE_URL = "sqlite:///:memory:"
 SQLITE_PREFIX = "sqlite:///"
@@ -35,3 +36,14 @@ def create_repository(database_url: Optional[str] = None) -> IncidentRepositoryP
 
 
 build_repository = create_repository
+
+
+def create_incident_service(
+    database_url: Optional[str] = None,
+    repository: Optional[IncidentRepositoryPort] = None,
+) -> IncidentService:
+    """Construye `IncidentService` con el repositorio dado o resuelto por `DATABASE_URL`."""
+    resolved_repository = (
+        repository if repository is not None else create_repository(database_url)
+    )
+    return IncidentService(repository=resolved_repository)

@@ -10,4 +10,9 @@ ban-relative-imports = "parents"
 "sqlite3" = { msg = "La aplicación no importa SQLite (ADR-003)." }
 "psycopg" = { msg = "La aplicación no importa drivers de PostgreSQL (ADR-003/ADR-004)." }
 "sqlalchemy" = { msg = "La aplicación no importa ORMs (ADR-003)." }
+"mcp" = { msg = "La aplicación no importa el SDK de MCP (ADR-003)." }
+"langgraph" = { msg = "La aplicación no importa LangGraph (ADR-003)." }
+"langchain_core" = { msg = "La aplicación no importa LangChain (ADR-003)." }
+"langchain_google_genai" = { msg = "La aplicación no importa clientes LLM (ADR-003)." }
+"pgvector" = { msg = "La aplicación no importa pgvector (ADR-003)." }
 "src.adapters" = { msg = "La aplicación no depende de adaptadores (ADR-003)." }
