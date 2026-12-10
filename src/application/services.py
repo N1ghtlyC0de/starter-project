@@ -4,12 +4,13 @@ from dataclasses import dataclass
 from datetime import datetime
 import sys
 import uuid
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 from src.application.ports import (
     DuplicateDetectorPort,
     IncidentRepositoryPort,
     IncidentSemanticSearchPort,
+    TriageClassifierPort,
 )
 from src.domain.models import (
     Incident,
@@ -85,6 +86,8 @@ class IncidentCreatedResult:
     created_at: datetime
     is_duplicate: bool
     duplicate_of: Optional[str]
+    triage_strategy: str
+    similar_incident_ids: Tuple[str, ...]
 
 
 class IncidentService:
@@ -95,10 +98,12 @@ class IncidentService:
         repository: Optional[IncidentRepositoryPort] = None,
         semantic_store: Optional[IncidentSemanticSearchPort] = None,
         duplicate_detector: Optional[DuplicateDetectorPort] = None,
+        triage_classifier: Optional[TriageClassifierPort] = None,
     ) -> None:
         self._repository = repository
         self._semantic_store = semantic_store
         self._duplicate_detector = duplicate_detector
+        self._triage_classifier = triage_classifier
 
     def check_health(self) -> bool:
         """Verifica conectividad real del almacenamiento sin propagar errores crudos."""
@@ -115,6 +120,8 @@ class IncidentService:
             raise ValidationError("El identificador del incidente no puede estar vacío.")
         if not raw_text.strip():
             raise ValidationError("El texto del reporte no puede estar vacío.")
+        if self._triage_classifier is not None:
+            return self._triage_classifier.classify(incident_id, raw_text)
         return classify_incident_report(incident_id, raw_text)
 
     def create_incident(
@@ -192,6 +199,8 @@ class IncidentService:
             created_at=incident.created_at,
             is_duplicate=duplicate_of is not None,
             duplicate_of=duplicate_of,
+            triage_strategy=triage.strategy,
+            similar_incident_ids=triage.similar_incident_ids,
         )
 
     def _index_incident(self, incident: Incident, raw_text: str) -> None:

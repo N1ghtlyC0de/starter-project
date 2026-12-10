@@ -7,6 +7,10 @@ from src.adapters.outbound.langgraph_duplicate_detector import (
     HeuristicDuplicateDetector,
     LangGraphDuplicateDetector,
 )
+from src.adapters.outbound.langgraph_triage_agent import (
+    LangGraphTriageAgent,
+    RuleBasedTriageClassifier,
+)
 from src.adapters.outbound.pgvector_semantic_store import (
     PgVectorIncidentSemanticStore,
 )
@@ -16,6 +20,7 @@ from src.application.ports import (
     DuplicateDetectorPort,
     IncidentRepositoryPort,
     IncidentSemanticSearchPort,
+    TriageClassifierPort,
 )
 from src.application.services import IncidentService
 
@@ -80,15 +85,24 @@ def create_incident_service(
     - Resto (clave ausente o SQLite): detector heurístico determinista, sin almacén
       semántico (la búsqueda semántica queda deshabilitada hasta configurarla).
     """
+    has_gemini_key = bool((os.environ.get("GEMINI_API_KEY") or "").strip())
+
     if repository is not None:
-        return IncidentService(repository=repository)
+        triage_classifier: TriageClassifierPort = (
+            LangGraphTriageAgent()
+            if has_gemini_key
+            else RuleBasedTriageClassifier(strategy="heuristic")
+        )
+        return IncidentService(
+            repository=repository, triage_classifier=triage_classifier
+        )
 
     url = _resolve_database_url(database_url)
     resolved_repository = create_repository(url)
 
-    has_gemini_key = bool((os.environ.get("GEMINI_API_KEY") or "").strip())
     semantic_store: Optional[IncidentSemanticSearchPort] = None
     duplicate_detector: Optional[DuplicateDetectorPort] = None
+    triage_classifier = RuleBasedTriageClassifier(strategy="heuristic")
 
     if _is_postgresql(url) and has_gemini_key:
         semantic_store = PgVectorIncidentSemanticStore(
@@ -100,8 +114,12 @@ def create_incident_service(
     else:
         duplicate_detector = HeuristicDuplicateDetector(resolved_repository)
 
+    if has_gemini_key:
+        triage_classifier = LangGraphTriageAgent(semantic_store=semantic_store)
+
     return IncidentService(
         repository=resolved_repository,
         semantic_store=semantic_store,
         duplicate_detector=duplicate_detector,
+        triage_classifier=triage_classifier,
     )
