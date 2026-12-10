@@ -309,7 +309,7 @@ def test_bdd_escenario_4_orquestacion_contenedores_api_y_db() -> None:
     for pattern in (".git/", ".venv/", "__pycache__/", "*.db", ".env"):
         assert pattern in dockerignore
 
-    assert "image: postgres:16-alpine" in compose
+    assert "image: pgvector/pgvector:pg16" in compose
     assert "postgres_data:/var/lib/postgresql/data" in compose
     assert "pg_isready" in compose
     assert "DATABASE_URL: postgresql://" in compose

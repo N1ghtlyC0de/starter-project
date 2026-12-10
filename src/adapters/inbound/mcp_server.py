@@ -251,6 +251,57 @@ def evaluate_incident_sla(
 
 
 @mcp.tool()
+def search_similar_incidents(
+    query: str,
+    limit: int = 5,
+    only_open: bool = True,
+) -> dict:
+    """Busca incidentes semánticamente similares a un texto mediante pgvector.
+
+    Funcionamiento y efectos:
+        Operación de solo consulta (no crea, modifica ni elimina incidentes). Genera
+        el embedding del texto de consulta y recupera del almacén vectorial los
+        incidentes más cercanos por distancia coseno, ordenados de mayor a menor
+        similitud. Requiere que el servicio tenga configurado un almacén semántico
+        (PostgreSQL con la extensión `pgvector` y `GEMINI_API_KEY`); de lo contrario
+        la operación falla de forma explícita.
+
+    Args:
+        query: Texto libre de búsqueda (síntoma, título o descripción). Cadena no
+            vacía ni compuesta solo de espacios.
+        limit: Número máximo de coincidencias a devolver. Entero positivo
+            (por defecto `5`).
+        only_open: Si es `True` (por defecto), limita la búsqueda a incidentes
+            abiertos (`OPEN`, `IN_PROGRESS`, `ESCALATION_REQUIRED`); si es `False`,
+            no filtra por estado.
+
+    Returns:
+        Diccionario JSON con los campos:
+        - `total` (int): Cantidad de coincidencias devueltas.
+        - `matches` (list[dict]): Lista ordenada por similitud, cada elemento con:
+          - `incident_id` (str): Identificador del incidente coincidente.
+          - `title` (str): Título del incidente indexado.
+          - `component` (str): Componente clasificado del incidente.
+          - `status` (str): Estado actual del incidente.
+          - `similarity_score` (float): Similitud coseno en el rango `[0, 1]`.
+          - `snippet` (str): Fragmento normalizado del texto original del reporte.
+
+    Raises:
+        ValidationError: Si `query` está vacío o solo contiene espacios, o si
+            `limit` es menor o igual a `0`.
+        RuntimeError: Si el servicio no dispone de un almacén vectorial configurado.
+    """
+    logger.debug("Invocando search_similar_incidents limit=%s", limit)
+    matches = service.search_similar_incidents(
+        query_text=query, limit=limit, only_open=only_open
+    )
+    return {
+        "total": len(matches),
+        "matches": [_serialize_dataclass(match) for match in matches],
+    }
+
+
+@mcp.tool()
 def check_health() -> dict:
     """Verifica la salud operativa del servicio y la conectividad con la base de datos.
 

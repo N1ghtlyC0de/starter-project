@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Literal, Optional
+from typing import List, Literal, Optional
 
 SeverityLevel = Literal["P0", "P1", "P2", "P3"]
 IncidentStatus = Literal["OPEN", "IN_PROGRESS", "ESCALATION_REQUIRED", "RESOLVED"]
@@ -73,4 +73,27 @@ class TriageResult:
     duplicate_group_key: str
     rationale: str
     consistency_ratio: float = 1.0
+
+
+@dataclass(frozen=True)
+class SimilarIncidentMatch:
+    """Coincidencia semántica entre un texto de consulta y un incidente indexado."""
+
+    incident_id: str
+    title: str
+    component: str
+    status: IncidentStatus
+    similarity_score: float
+    snippet: str
+
+
+@dataclass(frozen=True)
+class DuplicateDetectionResult:
+    """Veredicto estructurado de la detección de duplicados abiertos."""
+
+    is_duplicate: bool
+    duplicate_of: List[str]
+    strategy: str
+    rationale: str
+    candidate_ids: List[str]
 

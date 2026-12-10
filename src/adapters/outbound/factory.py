@@ -3,9 +3,20 @@
 import os
 from typing import Optional
 
+from src.adapters.outbound.langgraph_duplicate_detector import (
+    HeuristicDuplicateDetector,
+    LangGraphDuplicateDetector,
+)
+from src.adapters.outbound.pgvector_semantic_store import (
+    PgVectorIncidentSemanticStore,
+)
 from src.adapters.outbound.postgres_repository import PostgresIncidentRepository
 from src.adapters.outbound.sqlite_repository import SQLiteIncidentRepository
-from src.application.ports import IncidentRepositoryPort
+from src.application.ports import (
+    DuplicateDetectorPort,
+    IncidentRepositoryPort,
+    IncidentSemanticSearchPort,
+)
 from src.application.services import IncidentService
 
 DEFAULT_DATABASE_URL = "sqlite:///:memory:"
@@ -38,12 +49,59 @@ def create_repository(database_url: Optional[str] = None) -> IncidentRepositoryP
 build_repository = create_repository
 
 
+def _resolve_database_url(database_url: Optional[str]) -> str:
+    raw_url = (
+        database_url
+        if database_url is not None
+        else os.environ.get("DATABASE_URL")
+    )
+    url = raw_url.strip() if raw_url else ""
+    return url or DEFAULT_DATABASE_URL
+
+
+def _is_postgresql(url: str) -> bool:
+    return url.startswith(POSTGRESQL_PREFIX) or url.startswith(POSTGRES_ALIAS_PREFIX)
+
+
+def _normalize_postgres_dsn(url: str) -> str:
+    if url.startswith(POSTGRES_ALIAS_PREFIX):
+        return POSTGRESQL_PREFIX + url[len(POSTGRES_ALIAS_PREFIX) :]
+    return url
+
+
 def create_incident_service(
     database_url: Optional[str] = None,
     repository: Optional[IncidentRepositoryPort] = None,
 ) -> IncidentService:
-    """Construye `IncidentService` con el repositorio dado o resuelto por `DATABASE_URL`."""
-    resolved_repository = (
-        repository if repository is not None else create_repository(database_url)
+    """Construye `IncidentService` cableando persistencia, búsqueda semántica y agente.
+
+    - PostgreSQL + `GEMINI_API_KEY`: repositorio Postgres, almacén pgvector y agente
+      de duplicados LangGraph (con fallback heurístico interno).
+    - Resto (clave ausente o SQLite): detector heurístico determinista, sin almacén
+      semántico (la búsqueda semántica queda deshabilitada hasta configurarla).
+    """
+    if repository is not None:
+        return IncidentService(repository=repository)
+
+    url = _resolve_database_url(database_url)
+    resolved_repository = create_repository(url)
+
+    has_gemini_key = bool((os.environ.get("GEMINI_API_KEY") or "").strip())
+    semantic_store: Optional[IncidentSemanticSearchPort] = None
+    duplicate_detector: Optional[DuplicateDetectorPort] = None
+
+    if _is_postgresql(url) and has_gemini_key:
+        semantic_store = PgVectorIncidentSemanticStore(
+            dsn=_normalize_postgres_dsn(url)
+        )
+        duplicate_detector = LangGraphDuplicateDetector(
+            semantic_store=semantic_store, repo=resolved_repository
+        )
+    else:
+        duplicate_detector = HeuristicDuplicateDetector(resolved_repository)
+
+    return IncidentService(
+        repository=resolved_repository,
+        semantic_store=semantic_store,
+        duplicate_detector=duplicate_detector,
     )
-    return IncidentService(repository=resolved_repository)
