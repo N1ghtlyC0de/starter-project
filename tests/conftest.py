@@ -5,7 +5,6 @@ from fastapi.testclient import TestClient
 from typer.testing import CliRunner
 
 from src.adapters.inbound.api.app import create_app
-from src.adapters.inbound.cli import app as cli_app
 from src.application.services import IncidentService
 
 

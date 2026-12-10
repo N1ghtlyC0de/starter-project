@@ -15,4 +15,5 @@ ban-relative-imports = "parents"
 "langchain_core" = { msg = "La aplicación no importa LangChain (ADR-003)." }
 "langchain_google_genai" = { msg = "La aplicación no importa clientes LLM (ADR-003)." }
 "pgvector" = { msg = "La aplicación no importa pgvector (ADR-003)." }
+"mlflow" = { msg = "La aplicación no importa MLflow; la evaluación vive en evals/ (ADR-006)." }
 "src.adapters" = { msg = "La aplicación no depende de adaptadores (ADR-003)." }
