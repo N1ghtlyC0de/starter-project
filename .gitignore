@@ -7,6 +7,9 @@ venv/
 .env
 *.db
 .pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
 .vscode/
 progress_snapshot.md
 

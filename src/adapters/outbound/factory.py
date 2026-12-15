@@ -7,6 +7,7 @@ from src.adapters.outbound.langgraph_duplicate_detector import (
     HeuristicDuplicateDetector,
     LangGraphDuplicateDetector,
 )
+from src.adapters.outbound.observability import configure_mlflow_tracing
 from src.adapters.outbound.langgraph_triage_agent import (
     LangGraphTriageAgent,
     RuleBasedTriageClassifier,
@@ -84,7 +85,11 @@ def create_incident_service(
       de duplicados LangGraph (con fallback heurístico interno).
     - Resto (clave ausente o SQLite): detector heurístico determinista, sin almacén
       semántico (la búsqueda semántica queda deshabilitada hasta configurarla).
+
+    Activa (de forma idempotente y opt-in) la trazabilidad MLflow antes de cablear
+    los agentes: con `MLFLOW_TRACING_ENABLED=false` es un no-op que no importa mlflow.
     """
+    configure_mlflow_tracing()
     has_gemini_key = bool((os.environ.get("GEMINI_API_KEY") or "").strip())
 
     if repository is not None:

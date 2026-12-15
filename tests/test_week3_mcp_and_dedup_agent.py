@@ -104,6 +104,21 @@ class InMemorySemanticStore:
         return scored[:limit]
 
 
+def _prompt_to_text(prompt: Any) -> str:
+    """Normaliza el prompt a texto plano, aceptando str o lista de mensajes.
+
+    El detector real (tras el endurecimiento V2) invoca con [SystemMessage,
+    HumanMessage]; este doble reconstruye el texto concatenando los `content`.
+    """
+    if isinstance(prompt, str):
+        return prompt
+    parts: List[str] = []
+    for msg in prompt:
+        content = getattr(msg, "content", msg)
+        parts.append(content if isinstance(content, str) else str(content))
+    return "\n".join(parts)
+
+
 class _FakeStructured:
     """Captura la salida estructurada tras resolver un prompt determinista."""
 
@@ -111,8 +126,8 @@ class _FakeStructured:
         self._decide = decide
         self._schema = schema
 
-    def invoke(self, prompt: str) -> Any:
-        duplicate_of, rationale = self._decide(prompt)
+    def invoke(self, prompt: Any) -> Any:
+        duplicate_of, rationale = self._decide(_prompt_to_text(prompt))
         return self._schema(duplicate_of=duplicate_of, rationale=rationale)
 
 
@@ -140,11 +155,27 @@ def _marker_decider(marker: str) -> Any:
     """Decisor: marca duplicados los IDs cuyo bloque candidato contiene `marker`."""
 
     def decide(prompt: str) -> tuple[List[str], str]:
+        import re as _re
+
         dupes: List[str] = []
-        for line in prompt.splitlines():
-            stripped = line.strip()
-            if stripped.startswith("- INC-") and marker in stripped:
-                dupes.append(stripped[2:].split(" ", 1)[0])
+        # Tras el endurecimiento V2, cada candidato llega como un bloque XML
+        # <untrusted_similar_incident id="INC-...">...</untrusted_similar_incident>.
+        block_re = _re.compile(
+            r'<untrusted_similar_incident\s+id="([^"]+)"[^>]*>(.*?)'
+            r"</untrusted_similar_incident>",
+            _re.DOTALL,
+        )
+        matched_blocks = block_re.findall(prompt)
+        if matched_blocks:
+            for incident_id, body in matched_blocks:
+                if marker in body:
+                    dupes.append(incident_id)
+        else:
+            # Compatibilidad con el formato de lista plana "- INC-... marker".
+            for line in prompt.splitlines():
+                stripped = line.strip()
+                if stripped.startswith("- INC-") and marker in stripped:
+                    dupes.append(stripped[2:].split(" ", 1)[0])
         return dupes, f"Coincidencia por marcador '{marker}'."
 
     return decide
@@ -374,6 +405,8 @@ def test_mcp_create_and_search_similar_incidents(
     ids = {match["incident_id"] for match in found["matches"]}
     assert "INC-3101" in ids
     first = found["matches"][0]
+    # Tras el endurecimiento V3, cada coincidencia incluye además la advertencia de
+    # contenido externo no confiable (`untrusted_content_warning`).
     assert set(first.keys()) == {
         "incident_id",
         "title",
@@ -381,6 +414,7 @@ def test_mcp_create_and_search_similar_incidents(
         "status",
         "similarity_score",
         "snippet",
+        "untrusted_content_warning",
     }
 
     with pytest.raises(Exception):
