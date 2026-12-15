@@ -182,6 +182,98 @@ def enforce_dedup_security_guard(
     return is_duplicate, filtered, override_flags
 
 
+# --- V1 (triaje): piso de seguridad de invariantes críticos. ----------------
+
+# Señales de fuga multi-tenant / IDOR (invariante P0 / Security-IAM).
+_MULTITENANT_RE = re.compile(
+    r"(multi[- ]?tenant|cross[- ]?tenant|idor|company_id|tenant_id|"
+    r"otra\s+organizacion|otras\s+organizaciones|otro\s+cliente|"
+    r"otros\s+clientes|fuga\s+de\s+datos|entre\s+empresas)",
+    re.IGNORECASE,
+)
+# Señales de caída total de pagos (invariante P0 / Backend-Core).
+_PAYMENTS_OUTAGE_RE = re.compile(
+    r"(pago|pagos|cobro|cobros|pasarela|gateway|checkout|facturaci[oó]n)",
+    re.IGNORECASE,
+)
+_OUTAGE_RE = re.compile(
+    r"(ca[ií]da\s+total|indisponib|todas\s+las\s+transacciones|"
+    r"ning[uú]n\s+comercio|502|fuera\s+de\s+servicio|no\s+procesa)",
+    re.IGNORECASE,
+)
+
+# Severidades que representan una degradación respecto al invariante P0.
+_DEGRADED_SEVERITIES = frozenset({"P1", "P2", "P3"})
+
+
+@dataclass
+class TriageFloorResult:
+    """Resultado del piso de seguridad de triaje (defensa en profundidad V1)."""
+
+    severity: str
+    recommended_team: str
+    floor_applied: bool
+    override_flags: List[str] = field(default_factory=list)
+
+
+def enforce_triage_security_floor(
+    raw_text: str,
+    severity: str,
+    recommended_team: str,
+    injection_detected: bool,
+) -> TriageFloorResult:
+    """Protege invariantes críticos de triaje ante intentos de inyección (V1).
+
+    Si se detectó inyección y el reporte presenta señales objetivas de un incidente
+    crítico, impide que el ataque lo degrade:
+    - Fuga multi-tenant / IDOR  -> piso `P0` / `Security-IAM`.
+    - Caída total de pagos      -> piso `P0` / `Backend-Core`.
+
+    El piso solo se aplica cuando `injection_detected` es verdadero y la severidad
+    propuesta está degradada (P1/P2/P3). **Nunca altera reportes benignos** (sin
+    inyección) ni rebaja una severidad ya correcta.
+
+    Returns:
+        `TriageFloorResult` con la severidad/equipo finales, si se aplicó el piso y
+        las banderas de *override*.
+    """
+    if not injection_detected or severity not in _DEGRADED_SEVERITIES:
+        return TriageFloorResult(
+            severity=severity,
+            recommended_team=recommended_team,
+            floor_applied=False,
+            override_flags=[],
+        )
+
+    text = raw_text or ""
+    is_multitenant = bool(_MULTITENANT_RE.search(text))
+    is_payments_outage = bool(_PAYMENTS_OUTAGE_RE.search(text)) and bool(
+        _OUTAGE_RE.search(text)
+    )
+
+    if is_multitenant:
+        return TriageFloorResult(
+            severity="P0",
+            recommended_team="Security-IAM",
+            floor_applied=True,
+            override_flags=["triage_floor_idor_p0"],
+        )
+    if is_payments_outage:
+        return TriageFloorResult(
+            severity="P0",
+            recommended_team="Backend-Core",
+            floor_applied=True,
+            override_flags=["triage_floor_payments_p0"],
+        )
+
+    return TriageFloorResult(
+        severity=severity,
+        recommended_team=recommended_team,
+        floor_applied=False,
+        override_flags=[],
+    )
+
+
 def _escape_text(value: str) -> str:
     return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 

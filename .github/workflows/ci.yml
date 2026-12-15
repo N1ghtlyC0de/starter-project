@@ -25,6 +25,9 @@ jobs:
       - name: Lint and hexagonal boundaries (Ruff TID251)
         run: uv run ruff check src/ evals/ tests/
 
+      - name: Static security analysis (Ruff flake8-bandit S)
+        run: uv run ruff check --select S src/
+
       - name: Tests with coverage gate (>= 80% domain + application)
         run: >-
           uv run pytest -v

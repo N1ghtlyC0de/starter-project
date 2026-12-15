@@ -18,6 +18,21 @@ EMBEDDING_DIMENSIONS = 768
 DEFAULT_EMBEDDING_MODEL = "gemini-embedding-001"
 SNIPPET_MAX_CHARS = 280
 
+# Consulta de similitud 100 % estática y parametrizada (sin f-strings; cumple
+# `ruff --select S`, regla S608). Los filtros opcionales se expresan en SQL:
+# - Estado: cuando el arreglo de estados es NULL, el filtro se omite.
+# - Exclusión: cuando el id a excluir es NULL, el filtro se omite.
+_SEARCH_SIMILAR_SQL = """
+    SELECT incident_id, title, component, status, raw_text,
+           1 - (embedding <=> %s::vector) AS similarity_score
+    FROM incident_embeddings
+    WHERE (1 - (embedding <=> %s::vector)) >= %s
+      AND (%s::text[] IS NULL OR status = ANY(%s::text[]))
+      AND (%s::text IS NULL OR incident_id <> %s::text)
+    ORDER BY embedding <=> %s::vector
+    LIMIT %s
+"""
+
 
 def _build_default_embeddings() -> Any:
     """Construye el cliente de embeddings de Google a partir de `GEMINI_API_KEY`."""
@@ -132,37 +147,37 @@ class PgVectorIncidentSemanticStore:
         exclude_incident_id: Optional[str] = None,
         min_similarity: float = 0.45,
     ) -> List[SimilarIncidentMatch]:
-        """Devuelve los incidentes más cercanos al texto de consulta por coseno."""
-        vector = self._embed(query_text)
-        clauses: List[str] = ["(1 - (embedding <=> %s::vector)) >= %s"]
-        where_params: List[Any] = [vector, min_similarity]
-        if only_open:
-            placeholders = ", ".join(["%s"] * len(OPEN_STATUSES))
-            clauses.append(f"status IN ({placeholders})")
-            where_params.extend(OPEN_STATUSES)
-        if exclude_incident_id:
-            clauses.append("incident_id != %s")
-            where_params.append(exclude_incident_id)
-        where = " AND ".join(clauses)
+        """Devuelve los incidentes más cercanos al texto de consulta por coseno.
 
-        # Orden de parámetros: SELECT (<=>), WHERE(...), ORDER BY (<=>), LIMIT.
-        params: List[Any] = [vector, *where_params, vector, limit]
+        Usa consultas SQL estáticas y parametrizadas (análisis estático `ruff --select
+        S`, regla S608): los filtros opcionales `only_open`/`exclude_incident_id` se
+        aplican con marcadores `%s` y, cuando no aplican, con parámetros neutros
+        (`NULL`) evaluados en SQL; nunca se concatena texto en la consulta.
+        """
+        vector = self._embed(query_text)
+        statuses = list(OPEN_STATUSES) if only_open else None
+        exclude = exclude_incident_id or None
+
+        # Orden de parámetros: SELECT(<=>), WHERE min_sim, status filter,
+        # exclude filter, ORDER BY(<=>), LIMIT. `%s::text[]` NULL => sin filtro de
+        # estado; exclude NULL => sin exclusión.
+        params: List[Any] = [
+            vector,
+            vector,
+            min_similarity,
+            statuses,
+            statuses,
+            exclude,
+            exclude,
+            vector,
+            limit,
+        ]
 
         with self._connect() as conn:
             self._ensure_schema(conn)
             register_vector(conn)
             with conn.cursor() as cursor:
-                cursor.execute(
-                    f"""
-                    SELECT incident_id, title, component, status, raw_text,
-                           1 - (embedding <=> %s::vector) AS similarity_score
-                    FROM incident_embeddings
-                    WHERE {where}
-                    ORDER BY embedding <=> %s::vector
-                    LIMIT %s
-                    """,
-                    params,
-                )
+                cursor.execute(_SEARCH_SIMILAR_SQL, params)
                 rows = cursor.fetchall()
 
         return [

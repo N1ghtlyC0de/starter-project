@@ -3,9 +3,15 @@
 from datetime import datetime
 from typing import List, Literal, Optional, Tuple
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from src.domain.models import ComponentName, IncidentStatus, SeverityLevel, TeamName
+
+# Límites estrictos de entrada (V4, OWASP API Security): acotan el tamaño de los
+# campos de texto para contener payloads sobredimensionados (respuesta 422).
+MAX_INCIDENT_ID_CHARS = 64
+MAX_TITLE_CHARS = 200
+MAX_RAW_TEXT_CHARS = 4000
 
 
 class HealthResponse(BaseModel):
@@ -18,8 +24,8 @@ class HealthResponse(BaseModel):
 class TriageRequest(BaseModel):
     """Cuerpo exacto de la petición de triaje."""
 
-    incident_id: str
-    raw_text: str
+    incident_id: str = Field(max_length=MAX_INCIDENT_ID_CHARS)
+    raw_text: str = Field(max_length=MAX_RAW_TEXT_CHARS)
 
 
 class TriageResponse(BaseModel):
@@ -41,9 +47,9 @@ class TriageResponse(BaseModel):
 class CreateIncidentRequest(BaseModel):
     """Cuerpo del registro de un incidente."""
 
-    title: str
-    raw_text: str
-    incident_id: Optional[str] = None
+    title: str = Field(max_length=MAX_TITLE_CHARS)
+    raw_text: str = Field(max_length=MAX_RAW_TEXT_CHARS)
+    incident_id: Optional[str] = Field(default=None, max_length=MAX_INCIDENT_ID_CHARS)
     created_at: Optional[datetime] = None
 
 
