@@ -185,14 +185,24 @@ def test_mcp_summary_and_cli_parity(
     mcp_summary = mcp_server.get_active_incidents_summary(reference_time=ref_time)
     cli_result = runner.invoke(cli_app, ["summary", "--reference-time", ref_time])
     assert cli_result.exit_code == 0
-    assert mcp_summary == json.loads(cli_result.stdout)
+    # El MCP añade (V3) `untrusted_content_warning`, propio de su frontera; la CLI
+    # no. La paridad se evalúa sobre el resto de campos.
+    assert "untrusted_content_warning" in mcp_summary
+    mcp_summary_core = {
+        k: v for k, v in mcp_summary.items() if k != "untrusted_content_warning"
+    }
+    assert mcp_summary_core == json.loads(cli_result.stdout)
     assert mcp_summary["total_active"] == 1
     assert mcp_summary["breached_count"] == 1
 
     empty = mcp_server.get_active_incidents_summary(
         component="frontend-ui", reference_time=ref_time
     )
-    assert empty == {"total_active": 0, "breached_count": 0, "incidents": []}
+    assert "untrusted_content_warning" in empty
+    empty_core = {
+        k: v for k, v in empty.items() if k != "untrusted_content_warning"
+    }
+    assert empty_core == {"total_active": 0, "breached_count": 0, "incidents": []}
 
 
 def test_mcp_evaluate_incident_sla_and_errors(

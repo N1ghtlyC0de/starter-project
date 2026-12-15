@@ -16,6 +16,7 @@ from typing import Any, Callable, List, Optional, Tuple, TypedDict, get_args
 
 from langgraph.graph import END, StateGraph
 
+from src.adapters.outbound.observability import configure_mlflow_tracing
 from src.application.ports import (
     IncidentSemanticSearchPort,
     TriageClassifierPort,
@@ -99,6 +100,9 @@ class LangGraphTriageAgent:
         semantic_store: Optional[IncidentSemanticSearchPort] = None,
         llm_factory: Optional[Callable[[], Any]] = None,
     ) -> None:
+        # Trazabilidad opt-in (no-op con MLFLOW_TRACING_ENABLED=false). Habilita
+        # trazas detalladas incluso en evals que instancian el agente directamente.
+        configure_mlflow_tracing()
         self._store = semantic_store
         self._fallback = RuleBasedTriageClassifier(
             strategy=STRATEGY_HEURISTIC_FALLBACK
